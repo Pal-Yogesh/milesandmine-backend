@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+
+# Firebase admin key: full access to all user data
+service-account*.json
+*-firebase-adminsdk-*.json
