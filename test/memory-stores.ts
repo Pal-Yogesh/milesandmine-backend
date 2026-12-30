@@ -1,4 +1,5 @@
 import type { Data, Documents, DocumentTransaction } from '../src/lib/documents.js';
+import { toSpace } from '../src/modules/couple/space.js';
 import type {
   Couple,
   Invite,
@@ -13,7 +14,7 @@ type UserRecord = UserProfile & { coupleId?: string | null; inviteCode?: string 
 export function createMemoryStores() {
   const records = new Map<string, UserRecord>();
   const invites = new Map<string, Invite>();
-  const couples = new Map<string, Couple>();
+  const couples = new Map<string, Omit<Couple, 'space'> & Data>();
 
   const toProfile = ({ coupleId, inviteCode, ...profile }: UserRecord): UserProfile => profile;
 
@@ -65,7 +66,10 @@ export function createMemoryStores() {
           );
         },
         getInvite: (code) => read(invites.get(code) ?? null),
-        getCouple: (id) => read(couples.get(id) ?? null),
+        getCouple: (id) => {
+          const couple = couples.get(id);
+          return read(couple ? { ...couple, space: toSpace(couple) } : null);
+        },
         setMembership: (id, membership) =>
           write(() => records.set(id, { ...records.get(id)!, ...membership })),
         createInvite: (invite) => write(() => invites.set(invite.code, invite)),
@@ -107,21 +111,26 @@ export function createMemoryStores() {
           if (rest.length === 0 && collection === 'couples') return couples.get(id) ?? null;
           return documentsByPath.get(path) ?? null;
         },
-        list: async (collection, { orderBy, direction, before, limit }) => {
+        list: async (collection, { orderBy, direction, before, from, limit }) => {
           assertCanRead();
           const key = (row: Data) => String(row[orderBy]);
           const rows = [...documentsByPath]
             .filter(([path]) => path.slice(0, path.lastIndexOf('/')) === collection)
             .map(([path, data]) => ({ ...data, id: path.slice(path.lastIndexOf('/') + 1) }))
-            .filter((row) => !before || key(row) < before)
+            .filter((row) => (!before || key(row) < before) && (!from || key(row) >= from))
             .sort((a, b) => key(a).localeCompare(key(b)));
           return (direction === 'desc' ? rows.reverse() : rows).slice(0, limit);
         },
         set: (path, data) => void writes.push(() => documentsByPath.set(path, data)),
         update: (path, data) =>
-          void writes.push(() =>
-            documentsByPath.set(path, { ...documentsByPath.get(path), ...data }),
-          ),
+          void writes.push(() => {
+            const [collection, id = '', ...rest] = path.split('/');
+            if (rest.length === 0 && collection === 'couples') {
+              couples.set(id, { ...couples.get(id)!, ...data });
+            } else {
+              documentsByPath.set(path, { ...documentsByPath.get(path), ...data });
+            }
+          }),
         delete: (path) => void writes.push(() => documentsByPath.delete(path)),
       },
     };

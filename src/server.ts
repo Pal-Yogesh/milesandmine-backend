@@ -1,8 +1,9 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { createFirestoreDocuments } from './lib/documents.js';
-import { firestore } from './lib/firebase.js';
+import { firebaseMessaging, firestore } from './lib/firebase.js';
 import { logger } from './lib/logger.js';
+import { createFirebaseSendPush } from './lib/send-push.js';
 import { verifyFirebaseToken } from './lib/verify-firebase-token.js';
 import { createFirestorePairingStore } from './modules/pairing/pairing.firestore.js';
 import { createFirestoreUserRepository } from './modules/users/users.repository.js';
@@ -14,6 +15,7 @@ const app = createApp({
   users: createFirestoreUserRepository(firestore),
   pairing: createFirestorePairingStore(firestore),
   documents: createFirestoreDocuments(firestore),
+  sendPush: createFirebaseSendPush(firebaseMessaging),
 });
 
 const server = app.listen(env.PORT, (error) => {

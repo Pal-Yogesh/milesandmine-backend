@@ -1,8 +1,9 @@
 import { createApp } from '../src/app.js';
+import type { SendPush } from '../src/lib/send-push.js';
 import { createMemoryStores } from './memory-stores.js';
 
 /** The app with in-memory data. The token `token-<id>` signs in as `<id>`. */
-export function createTestApp() {
+export function createTestApp(sendPush: SendPush = async () => []) {
   const { users, pairing, documents } = createMemoryStores();
 
   return createApp({
@@ -10,5 +11,6 @@ export function createTestApp() {
     users,
     pairing,
     documents,
+    sendPush,
   });
 }

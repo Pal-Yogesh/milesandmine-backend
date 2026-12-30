@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, it } from 'node:test';
 
 import request from 'supertest';
@@ -62,6 +63,37 @@ describe('private space', () => {
     const ids = [...first.items, ...second.items].map((item) => item.id);
     assert.equal(new Set(ids).size, 23);
     assert.ok(first.items[0].createdAt > second.items[2].createdAt);
+  });
+
+  it('lists the check-ins of one period', async () => {
+    const add = async () => {
+      const body = { feeling: 'calm', intensity: 2, need: 'rest' };
+      const { data } = (await call('anna', 'post', '/check-ins', body)).body;
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      return data;
+    };
+    const [, second, third, fourth] = [await add(), await add(), await add(), await add()];
+    const path = `/check-ins?from=${second.createdAt}&before=${fourth.createdAt}`;
+    const { items, nextCursor } = (await call('anna', 'get', path)).body.data;
+
+    assert.deepEqual(items.map((item: { id: string }) => item.id), [third.id, second.id]);
+    assert.equal(nextCursor, null);
+    assert.equal((await call('anna', 'get', '/check-ins?from=yesterday')).status, 400);
+  });
+
+  it('saves a repeated check-in once, and opens it only for its author', async () => {
+    await pair('anna', 'ben');
+    const id = randomUUID();
+    const checkIn = { id, feeling: 'sad', intensity: 4, need: 'rest', note: 'Private' };
+    const first = (await call('anna', 'post', '/check-ins', checkIn)).body.data;
+    const again = (await call('anna', 'post', '/check-ins', checkIn)).body.data;
+
+    assert.deepEqual(again, first);
+    assert.equal((await call('anna', 'get', '/check-ins')).body.data.items.length, 1);
+    assert.equal((await call('anna', 'get', `/check-ins/${id}`)).body.data.note, 'Private');
+    assert.equal((await call('ben', 'get', `/check-ins/${id}`)).status, 404);
+    await call('ben', 'delete', `/check-ins/${id}`);
+    assert.equal((await call('anna', 'get', `/check-ins/${id}`)).status, 200);
   });
 
   it('stores nothing for someone who has not passed the age check', async () => {
@@ -141,6 +173,32 @@ describe('shared space', () => {
     assert.deepEqual([before.date, after.date], ['2026-06-15', '2026-06-16']);
     assert.notEqual(before.question, after.question);
     await assert.rejects(service.answer('anna', before.date, 'Late'), /new day/i);
+  });
+
+  it('shares one name and theme between both partners', async () => {
+    await pair('anna', 'ben');
+    const getSpace = async (id: string) => (await call(id, 'get', '/pairing')).body.data.space;
+
+    assert.deepEqual(await getSpace('ben'), { name: null, theme: 'candlelight' });
+    await call('anna', 'patch', '/couple/space', { name: ' Our Quiet Corner ' });
+    const { body } = await call('ben', 'patch', '/couple/space', { theme: 'ivory' });
+    assert.deepEqual(body.data, { name: 'Our Quiet Corner', theme: 'ivory' });
+    assert.deepEqual(await getSpace('anna'), body.data);
+
+    for (const invalid of [{}, { theme: 'neon' }, { name: ' ' }, { name: 'x'.repeat(31) }]) {
+      assert.equal((await call('anna', 'patch', '/couple/space', invalid)).status, 400);
+    }
+  });
+
+  it('refuses changes to a space from outsiders and after leaving', async () => {
+    await pair('anna', 'ben');
+    assert.equal((await call('cara', 'patch', '/couple/space', { theme: 'plum' })).status, 409);
+    await call('ben', 'delete', '/pairing');
+    assert.equal((await call('anna', 'patch', '/couple/space', { theme: 'plum' })).status, 409);
+
+    await pair('anna', 'cara');
+    const { space } = (await call('anna', 'get', '/pairing')).body.data;
+    assert.deepEqual(space, { name: null, theme: 'candlelight' });
   });
 
   it('uses every question once before repeating', () => {

@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// The API uses the Admin SDK, which these rules do not limit. They only decide what
+// the app may read directly: the chat of an open space, by its two members.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isActiveMember(coupleId) {
+      let couple = get(/databases/$(database)/documents/couples/$(coupleId)).data;
+      return request.auth != null
+        && couple.closedAt == null
+        && request.auth.uid in couple.memberIds;
+    }
+
+    match /couples/{coupleId}/messages/{messageId} {
+      allow read: if isActiveMember(coupleId);
+    }
+
+    match /{document=**} {
+      allow write: if false;
+    }
+  }
+}

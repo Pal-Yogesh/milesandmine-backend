@@ -1,3 +1,5 @@
+import type { Space } from '../couple/space.js';
+
 export type PairingUser = {
   id: string;
   displayName: string | null;
@@ -17,6 +19,7 @@ export type Invite = {
 export type Couple = {
   id: string;
   memberIds: [string, string];
+  space: Space;
   createdAt: Date;
   closedAt: Date | null;
 };
@@ -34,7 +37,7 @@ export type PairingTransaction = {
   createInvite(invite: Invite): void;
   setJoiner(code: string, joinerId: string): void;
   deleteInvite(code: string): void;
-  createCouple(couple: Couple): void;
+  createCouple(couple: Omit<Couple, 'space'>): void;
   closeCouple(id: string, closedAt: Date): void;
 };
 

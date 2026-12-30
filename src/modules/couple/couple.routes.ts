@@ -3,9 +3,10 @@ import { z } from 'zod';
 
 import type { Documents } from '../../lib/documents.js';
 import { getUserId } from '../../middleware/authenticate.js';
-import { answerSchema, dateSchema } from './couple.schema.js';
+import { answerSchema, dateSchema, spaceSchema } from './couple.schema.js';
 import { createDailyQuestionService } from './daily-question.service.js';
 import { createDatesService } from './dates.service.js';
+import { createSpaceService } from './space.service.js';
 
 const paramsSchema = z.object({ id: z.uuid() });
 
@@ -14,8 +15,14 @@ export function createCoupleRouter(authenticate: RequestHandler, documents: Docu
   const router = Router();
   const question = createDailyQuestionService(documents);
   const dates = createDatesService(documents);
+  const space = createSpaceService(documents);
 
   router.use(authenticate);
+
+  router.patch('/space', async (req, res) => {
+    const changes = spaceSchema.parse(req.body);
+    res.json({ data: await space.update(getUserId(res), changes) });
+  });
 
   router.get('/question', async (_req, res) => {
     res.json({ data: await question.get(getUserId(res)) });

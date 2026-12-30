@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { HttpError } from '../../lib/http-error.js';
+import type { Space } from '../couple/space.js';
 import { generateInviteCode } from './invite-code.js';
 import type { Invite, PairingStore, PairingTransaction, PairingUser } from './pairing.store.js';
 
@@ -11,7 +12,7 @@ export type PairingState =
   | { status: 'inviting'; code: string; expiresAt: string }
   | { status: 'confirming'; code: string; partnerName: string }
   | { status: 'waiting'; partnerName: string }
-  | { status: 'paired'; partnerName: string };
+  | { status: 'paired'; coupleId: string; partnerName: string; space: Space; since: string };
 
 const FALLBACK_NAME = 'Your partner';
 
@@ -71,7 +72,16 @@ export function createPairingService(
         if (user.coupleId) {
           const couple = await tx.getCouple(user.coupleId);
           const partnerId = couple?.memberIds.find((id) => id !== userId);
-          if (partnerId) return { status: 'paired', partnerName: await getName(tx, partnerId) };
+          if (couple && partnerId) {
+            const partnerName = await getName(tx, partnerId);
+            return {
+              status: 'paired',
+              coupleId: couple.id,
+              partnerName,
+              space: couple.space,
+              since: couple.createdAt.toISOString(),
+            };
+          }
         }
 
         const invite = await findOwnInvite(tx, user);

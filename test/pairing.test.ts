@@ -49,8 +49,16 @@ describe('pairing', () => {
     });
 
     await service.confirmInvite('anna', inviteCode);
-    assert.deepEqual(await service.getState('anna'), { status: 'paired', partnerName: 'BEN' });
-    assert.deepEqual(await service.getState('ben'), { status: 'paired', partnerName: 'ANNA' });
+    assert.partialDeepStrictEqual(await service.getState('anna'), {
+      status: 'paired',
+      partnerName: 'BEN',
+      space: { name: null, theme: 'candlelight' },
+    });
+    assert.partialDeepStrictEqual(await service.getState('ben'), {
+      status: 'paired',
+      partnerName: 'ANNA',
+      space: { name: null, theme: 'candlelight' },
+    });
   });
 
   it('only lets the inviter give the final confirmation', async () => {
@@ -122,7 +130,11 @@ describe('pairing', () => {
     const second = await invite('anna');
     await service.joinInvite('cara', second);
     await service.confirmInvite('anna', second);
-    assert.deepEqual(await service.getState('anna'), { status: 'paired', partnerName: 'CARA' });
+    assert.partialDeepStrictEqual(await service.getState('anna'), {
+      status: 'paired',
+      partnerName: 'CARA',
+      space: { name: null, theme: 'candlelight' },
+    });
     assert.deepEqual(await service.getState('ben'), { status: 'none' });
   });
 

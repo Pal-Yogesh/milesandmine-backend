@@ -7,6 +7,8 @@ export type ListOptions = {
   direction: 'asc' | 'desc';
   /** With `desc`, only returns items whose `orderBy` value comes before this one. */
   before?: string;
+  /** Only returns items whose `orderBy` value is this one or later. */
+  from?: string;
   limit: number;
 };
 
@@ -31,9 +33,10 @@ export function createFirestoreDocuments(db: Firestore): Documents {
       (transaction) =>
         work({
           get: async (path) => (await transaction.get(db.doc(path))).data() ?? null,
-          list: async (collection, { orderBy, direction, before, limit }) => {
+          list: async (collection, { orderBy, direction, before, from, limit }) => {
             let query = db.collection(collection).orderBy(orderBy, direction).limit(limit);
             if (before) query = query.where(orderBy, '<', before);
+            if (from) query = query.where(orderBy, '>=', from);
             const { docs } = await transaction.get(query);
             return docs.map((doc) => ({ ...doc.data(), id: doc.id }));
           },

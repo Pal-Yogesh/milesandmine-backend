@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { THEMES } from './space.js';
+
 export const answerSchema = z.object({
   /** The day the person was looking at, so a late answer cannot land on tomorrow's question. */
   date: z.iso.date(),
@@ -16,3 +18,17 @@ export const dateSchema = z.object({
   date: z.iso.date(),
   repeatsYearly: z.boolean(),
 });
+
+export const spaceSchema = z
+  .object({
+    /** Null removes the name. */
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Add a name.')
+      .max(30, 'Use 30 characters or fewer.')
+      .nullable(),
+    theme: z.enum(THEMES),
+  })
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, 'Nothing to change.');

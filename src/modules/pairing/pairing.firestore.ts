@@ -1,5 +1,6 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 
+import { toSpace } from '../couple/space.js';
 import type { PairingStore, PairingTransaction } from './pairing.store.js';
 
 export function createFirestorePairingStore(db: Firestore): PairingStore {
@@ -37,6 +38,7 @@ export function createFirestorePairingStore(db: Firestore): PairingStore {
         return {
           id,
           memberIds: data.memberIds,
+          space: toSpace(data),
           createdAt: data.createdAt.toDate(),
           closedAt: data.closedAt?.toDate() ?? null,
         };
